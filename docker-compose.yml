@@ -1,0 +1,128 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: order_bot_postgres
+    environment:
+      POSTGRES_DB: order_bot
+      POSTGRES_USER: order_bot
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-order_bot_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order_bot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - order_bot_network
+
+  # Redis 缓存（可选）
+  redis:
+    image: redis:7-alpine
+    container_name: order_bot_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - order_bot_network
+
+  # FastAPI 后端
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: order_bot_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://order_bot:${DB_PASSWORD:-order_bot_password}@postgres:5432/order_bot
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-your-secret-key-change-in-production}
+      API_ID: ${API_ID}
+      API_HASH: ${API_HASH}
+      SENDER_BOT_TOKEN: ${SENDER_BOT_TOKEN}
+      CHECKER_BOT_TOKEN: ${CHECKER_BOT_TOKEN}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5000
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      HOST: 0.0.0.0
+      PORT: 8000
+      WORKERS: 4
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - backend_logs:/app/logs
+      - ./data/images:/app/images
+    networks:
+      - order_bot_network
+    restart: unless-stopped
+
+  # Next.js 前端
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: order_bot_web
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    networks:
+      - order_bot_network
+    restart: unless-stopped
+
+  # Telegram Bot 服务（可选）
+  bot:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: order_bot_bot
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DATABASE_URL: postgresql://order_bot:${DB_PASSWORD:-order_bot_password}@postgres:5432/order_bot
+      REDIS_URL: redis://redis:6379/0
+      API_ID: ${API_ID}
+      API_HASH: ${API_HASH}
+      SENDER_BOT_TOKEN: ${SENDER_BOT_TOKEN}
+      CHECKER_BOT_TOKEN: ${CHECKER_BOT_TOKEN}
+      GROUP_MAP: ${GROUP_MAP}
+      STYLE: ${STYLE:-detailed}
+    volumes:
+      - ./backend:/app
+      - ./data/images:/app/images
+    networks:
+      - order_bot_network
+    restart: unless-stopped
+    # 使用自定义命令启动 bot（需要实现）
+    # command: python main.py
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  backend_logs:
+    driver: local
+
+networks:
+  order_bot_network:
+    driver: bridge

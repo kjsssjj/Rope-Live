@@ -1,28 +1,16 @@
-**/__pycache__/**
+# v0 sandbox internal files
+__v0_runtime_loader.js
+__v0_devtools.tsx
+__v0_jsx-dev-runtime.ts
+.snowflake/
+.v0-trash/
+.vercel/
 
-*.pkl
-*.ckpt
-*.pth
-*.onnx
-*.engine
-*.profile
-*.timing
-*.dfm
-models/liveportrait_onnx/*.onnx
-models/liveportrait_onnx/*.trt
-saved_parameters*.json
-startup_parameters*.json
-data.json
-merged_embeddings*.txt
-.vs
-*.sln
-*.pyproj
-.vscode/
-tensorrt-engines/
-source_videos/
-source_images/
-output/
-dependencies/
-Rope_TensorRT*.bat
-unins000.dat
-unins000.exe
+# Environment variables
+.env*.local
+
+# Common ignores
+node_modules
+.next/
+.DS_Store
+.vercel
